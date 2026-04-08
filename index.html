@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI Dashboard — Chief Engineering 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#0a0e1a;--surface:#111827;--card:#1a2236;--border:#253049;
+--text:#e2e8f0;--muted:#8892a8;--accent:#3b82f6;--accent2:#06b6d4;
+--green:#10b981;--red:#ef4444;--amber:#f59e0b;--purple:#8b5cf6;
+--pink:#ec4899;--emerald:#34d399;
+}
+html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.header{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header h1{font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-sub{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.header-actions{display:flex;gap:8px;align-items:center}
+.btn{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-accent:hover{background:#2563eb}
+select.btn{appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238892a8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.tabs{display:flex;gap:2px;background:var(--surface);padding:4px;overflow-x:auto;border-bottom:1px solid var(--border)}
+.tab{padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:all .2s;color:var(--muted);border:none;background:transparent}
+.tab:hover{color:var(--text);background:var(--card)}
+.tab.active{background:var(--accent);color:#fff}
+.content{padding:20px;max-width:1600px;margin:0 auto}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:1200px){.g3,.g4,.g5{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:768px){.g2,.g3,.g4,.g5{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.card h3{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px}
+.kpi-card{text-align:center;padding:20px 16px}
+.kpi-card .value{font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace;margin:8px 0 4px}
+.kpi-card .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi-card .status{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;margin-top:8px}
+.st-green{background:rgba(16,185,129,.15);color:var(--green)}
+.st-amber{background:rgba(245,158,11,.15);color:var(--amber)}
+.st-red{background:rgba(239,68,68,.15);color:var(--red)}
+.st-blue{background:rgba(59,130,246,.15);color:var(--accent)}
+.st-pending{background:rgba(139,92,246,.15);color:var(--purple)}
+.chart-wrap{position:relative;width:100%;min-height:250px}
+.chart-wrap canvas{width:100%!important;max-height:300px}
+.chart-tall canvas{max-height:400px}
+.tab-content{display:none}
+.tab-content.active{display:block}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border)}
+th{background:rgba(59,130,246,.08);color:var(--accent);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0}
+td{font-family:'JetBrains Mono',monospace;font-size:11px}
+tr:hover td{background:rgba(59,130,246,.04)}
+.editable{cursor:pointer;background:rgba(59,130,246,.06);border-radius:4px;padding:2px 6px}
+.editable:hover{background:rgba(59,130,246,.15)}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.print-area{display:none}
+@media print{
+.header,.tabs,.header-actions{display:none!important}
+.tab-content{display:block!important}
+.print-area{display:block!important}
+body{background:#fff;color:#000}
+.card{border:1px solid #ddd;break-inside:avoid}
+}
+.fade-in{animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.scroll-table{max-height:400px;overflow-y:auto}
+.sparkline{width:60px;height:20px;display:inline-block;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div>
+<h1>⚡ Engineering KPI Dashboard 2026</h1>
+<div class="header-sub">PT Swadharma Primautama — Wisma 46 Kota BNI | Chief Engineering: Adi Saputra</div>
+</div>
+<div class="header-actions">
+<select class="btn" id="filterQ" onchange="applyFilter()">
+<option value="ALL">ALL Quarter</option>
+<option value="Q1">Q1 (Jan-Mar)</option>
+<option value="Q2">Q2 (Apr-Jun)</option>
+<option value="Q3">Q3 (Jul-Sep)</option>
+<option value="Q4">Q4 (Oct-Dec)</option>
+</select>
+<label class="btn" style="cursor:pointer">📁 Import<input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(event)"></label>
+<button class="btn" onclick="exportExcel()">📊 Export Excel</button>
+<button class="btn" onclick="saveState()">💾 Save</button>
+<button class="btn" onclick="loadState()">📂 Load</button>
+<button class="btn btn-accent" onclick="printReport()">🖨️ Print</button>
+</div>
+</div>
+
+<div class="tabs" id="tabBar">
+<div class="tab active" data-tab="overview">Overview</div>
+<div class="tab" data-tab="opex">OPEX Utilities</div>
+<div class="tab" data-tab="rr">R&R Control</div>
+<div class="tab" data-tab="pm">PM Budget</div>
+<div class="tab" data-tab="capex">CAPEX Detail</div>
+<div class="tab" data-tab="capexf">CAPEX Fulfill</div>
+<div class="tab" data-tab="customer">Customer</div>
+<div class="tab" data-tab="ops">Operations</div>
+<div class="tab" data-tab="dev">Development</div>
+<div class="tab" data-tab="trends">Trends</div>
+<div class="tab" data-tab="data">Data Table</div>
+</div>
+
+<div class="content" id="mainContent"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA STORE
+// ═══════════════════════════════════════════
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MO3 = ['Jan','Feb','Mar'];
+
+const D = {
+elecBudget:[1201379670,1201379670,1201379670,1201379670,1201379670,1201379670,1207367170,1207367170,1207367170,1207367170,1207367170,1207367170],
+elecUsage:[1134559998,1024218765,1060746244,0,0,0,0,0,0,0,0,0],
+waterBudget:[137676258,137676258,137676258,137676258,137676258,137676258,137676258,137676258,137676258,137676258,137676258,137676258],
+waterUsage:[131301835,117799835,101911335,0,0,0,0,0,0,0,0,0],
+// Energy IKE
+kwhPLN:[1009696,911312,943024,0,0,0,0,0,0,0,0,0],
+areaM2:[64977.53,65322.5,65322.5,0,0,0,0,0,0,0,0,0],
+ike:[15.54,13.95,14.44,0,0,0,0,0,0,0,0,0],
+co2:[858.24,774.62,801.57,0,0,0,0,0,0,0,0,0],
+baselineCO2: 869.703,
+// Chiller vs Others kWh/m²
+chillerPlan:[5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2],
+chillerReal:[4.22,3.67,3.67,0,0,0,0,0,0,0,0,0],
+othersPlan:[7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2],
+othersReal:[7.10,6.61,7.09,0,0,0,0,0,0,0,0,0],
+// Unit Readiness
+readySched:[20,15,18,22,16,20,24,18,20,22,25,20],
+readyOK:[18,14,17,21,15,20,23,18,20,22,25,20],
+readyNotOK:[2,1,1,1,1,0,1,0,0,0,0,0],
+readyRate:[90,93.3,94.4,95.5,93.8,100,95.8,100,100,100,100,100],
+// System Reliability
+reliSys:['Chiller','Genset','Lift','Fire Prot.','Plumbing','HVAC-AHU','Electrical'],
+reliVal:[99.53,100,99.73,99.80,99.87,99.46,99.93],
+reliDown:[3.5,0,8,1.5,1,4,0.5],
+// Customer
+custCat:['Area','K3','AC','Fasilitas','Parkir','Keamanan','Governance'],
+custPuas:[92.98,88.60,71.05,92.98,72.81,93.86,88.60],
+custTidak:[1.75,1.75,5.26,1.75,1.75,1.75,1.75],
+// CAPEX
+capexCat:['Mech/Plumb','Elec/Elec','HVAC','Lift/Esc','Genset','Civil Gen','Civil Upgrade'],
+capexBudget:[2163000000,3522500000,4815000000,3300000000,350000000,840000000,17190000000],
+capexPO:[0,0,0,0,0,0,0],
+capexPaid:[0,0,0,0,76689343,0,0],
+capexFulfill:[96.9,92.0,0,0,100,0,88.9],
+// PM
+pmCat:['Mech-Fire','Elec/Elec','HVAC','Generators','Civil/Build'],
+pmBudget:[250000000,110000000,120000000,422000000,1232000000],
+pmPaid:[4455000,184459500,94971690,134096882,800552065],
+// R&R
+rrCat:['HV/LV','Plumbing','HVAC','Civil','Fire','Lift','BAS/FA','Genset','Escalator','Sewage'],
+rrBudget:[365000000,305000000,450000000,210000000,60000000,260000000,15000000,25000000,195000000,728387760],
+rrPaid:[119207103,66694843,221675040,63380080,66265675,41055750,5792600,3177564,22015000,180294000],
+// Development
+sopProgress:{identify:6,drafted:30,totalDraft:67,review:0,totalReview:67,registered:0,totalReg:67},
+greenPhases:['Site Visit','Review/CA','Sidang','Sertifikat','Ceremonial'],
+greenDone:[1,1,1,1,1],
+greenTotal:[1,1,1,1,1],
+trainingDone:1, trainingTotal:4,
+evolveDone:4, evolveTotal:6,
+// KPI BSC
+kpi:[
+{no:1,cat:'Financial',name:'OPEX Utilities Control',weight:10,target:'Saving ≥3%',achievement:'Jan 5.56%, Feb 14.75%',score:106,status:'green'},
+{no:2,cat:'Financial',name:'OPEX PM & R/R Control',weight:10,target:'≤100% Budget',achievement:'Utilization 57.1%',score:85,status:'amber'},
+{no:3,cat:'Financial',name:'CAPEX Budget Accuracy',weight:10,target:'Deviasi ≤±5%',achievement:'PO/Budget varied',score:70,status:'amber'},
+{no:4,cat:'Financial',name:'CAPEX Fulfillment',weight:5,target:'≥95%',achievement:'Avg 89.2%',score:82,status:'amber'},
+{no:5,cat:'Customer',name:'Service Satisfaction',weight:10,target:'≥92%',achievement:'85.84%',score:78,status:'amber'},
+{no:6,cat:'Customer',name:'Unit Readiness',weight:10,target:'≥95%',achievement:'97.1%',score:106,status:'green'},
+{no:7,cat:'Internal',name:'SOP Development',weight:5,target:'≥90%',achievement:'36.2%',score:40,status:'red'},
+{no:8,cat:'Internal',name:'System Reliability',weight:5,target:'≥95%',achievement:'99.76%',score:106,status:'green'},
+{no:9,cat:'Internal',name:'Green Building',weight:5,target:'Sertifikasi',achievement:'80% (4/5)',score:84,status:'amber'},
+{no:10,cat:'Internal',name:'Energy Monitoring',weight:5,target:'IKE ≤12.4',achievement:'Avg 14.64',score:72,status:'amber'},
+{no:11,cat:'L&G',name:'AI/Digital Utilization',weight:10,target:'Implemented',achievement:'Pending',score:0,status:'pending'},
+{no:12,cat:'L&G',name:'Team Competency',weight:5,target:'4 program',achievement:'1/4 (25%)',score:25,status:'amber'},
+{no:13,cat:'L&G',name:'Leadership Competency',weight:5,target:'Implemented',achievement:'Pending',score:0,status:'pending'},
+{no:14,cat:'L&G',name:'Succession Development',weight:5,target:'Implemented',achievement:'Pending',score:0,status:'pending'}
+]
+};
+
+let currentQ = 'ALL';
+let charts = {};
+
+// ═══════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════
+function rp(n){if(!n&&n!==0)return'-';if(Math.abs(n)>=1e9)return'Rp '+((n/1e9).toFixed(1).replace('.',','))+' Mlr';if(Math.abs(n)>=1e6)return'Rp '+((n/1e6).toFixed(0))+' Jt';return'Rp '+(n).toLocaleString('id-ID')}
+function rpFull(n){return n?'Rp '+n.toLocaleString('id-ID'):'-'}
+function pct(n){return n?n.toFixed(1)+'%':'-'}
+function qi(m){if(m<3)return'Q1';if(m<6)return'Q2';if(m<9)return'Q3';return'Q4'}
+function filterIdx(){
+if(currentQ==='ALL')return[0,1,2,3,4,5,6,7,8,9,10,11];
+const map={Q1:[0,1,2],Q2:[3,4,5],Q3:[6,7,8],Q4:[9,10,11]};
+return map[currentQ]||[0,1,2,3,4,5,6,7,8,9,10,11];
+}
+function fArr(arr){return filterIdx().map(i=>arr[i])}
+function fMo(){return filterIdx().map(i=>MONTHS[i])}
+function sumF(arr){return fArr(arr).reduce((a,b)=>a+(b||0),0)}
+function avgF(arr){const f=fArr(arr).filter(v=>v>0);return f.length?f.reduce((a,b)=>a+b,0)/f.length:0}
+function statusBadge(s){const m={green:'st-green',amber:'st-amber',red:'st-red',pending:'st-pending'};const l={green:'✅ On Track',amber:'⚠️ Warning',red:'❌ Below',pending:'⏳ Pending'};return `<span class="status badge ${m[s]||'st-blue'}">${l[s]||s}</span>`}
+
+function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={}}
+const CC={bg:v=>v+'20',line:v=>v};
+const COLORS=['#3b82f6','#06b6d4','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#6366f1'];
+
+function makeChart(id,cfg){
+const el=document.getElementById(id);
+if(!el)return null;
+const ctx=el.getContext('2d');
+const c=new Chart(ctx,{...cfg,options:{...cfg.options,responsive:true,maintainAspectRatio:false,plugins:{...cfg.options?.plugins,legend:{labels:{color:'#8892a8',font:{family:'DM Sans',size:11}}}},scales:cfg.options?.scales?Object.fromEntries(Object.entries(cfg.options.scales).map(([k,v])=>[k,{...v,ticks:{...v?.ticks,color:'#8892a8',font:{family:'JetBrains Mono',size:10}},grid:{...v?.grid,color:'#25304930'}}])):undefined}});
+charts[id]=c;
+return c;
+}
+
+// ═══════════════════════════════════════════
+// TAB RENDERERS
+// ═══════════════════════════════════════════
+
+function renderOverview(){
+const wKPI=D.kpi.filter(k=>k.score>0);
+const wAvg=wKPI.length?wKPI.reduce((a,k)=>a+k.score*k.weight/100,0).toFixed(1):0;
+const catScores={Financial:0,Customer:0,Internal:0,'L&G':0};
+const catW={Financial:0,Customer:0,Internal:0,'L&G':0};
+D.kpi.forEach(k=>{if(k.score>0){catScores[k.cat]+=k.score*k.weight;catW[k.cat]+=k.weight}});
+const radarLabels=Object.keys(catScores);
+const radarData=radarLabels.map(l=>catW[l]?catScores[l]/catW[l]:0);
+
+const elecSave=D.elecUsage.filter(v=>v>0).map((v,i)=>(1-v/D.elecBudget[i])*100);
+const avgSave=elecSave.length?elecSave.reduce((a,b)=>a+b,0)/elecSave.length:0;
+const avgReady=D.readyRate.reduce((a,b)=>a+b,0)/12;
+const avgReli=D.reliVal.reduce((a,b)=>a+b,0)/D.reliVal.length;
+const avgCust=D.custPuas.reduce((a,b)=>a+b,0)/D.custCat.length;
+
+return `
+<div class="grid g5" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">Weighted KPI Score</div><div class="value" style="color:var(--accent)">${wAvg}</div><span class="status badge st-blue">of 5.0 scale</span></div>
+<div class="card kpi-card"><div class="label">OPEX Saving Avg</div><div class="value" style="color:${avgSave>=3?'var(--green)':'var(--amber)'}">${avgSave.toFixed(1)}%</div>${statusBadge(avgSave>=3?'green':'amber')}</div>
+<div class="card kpi-card"><div class="label">Unit Readiness</div><div class="value" style="color:${avgReady>=95?'var(--green)':'var(--amber)'}">${avgReady.toFixed(1)}%</div>${statusBadge(avgReady>=95?'green':'amber')}</div>
+<div class="card kpi-card"><div class="label">System Reliability</div><div class="value" style="color:var(--green)">${avgReli.toFixed(2)}%</div>${statusBadge('green')}</div>
+<div class="card kpi-card"><div class="label">Customer Satisfaction</div><div class="value" style="color:${avgCust>=92?'var(--green)':'var(--amber)'}">${avgCust.toFixed(1)}%</div>${statusBadge(avgCust>=92?'green':'amber')}</div>
+</div>
+<div class="grid g3" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">CAPEX Fulfillment</div><div class="value" style="color:var(--amber)">89.2%</div>${statusBadge('amber')}</div>
+<div class="card kpi-card"><div class="label">PM Utilization</div><div class="value" style="color:var(--accent2)">57.1%</div>${statusBadge('amber')}</div>
+<div class="card kpi-card"><div class="label">SOP Progress</div><div class="value" style="color:var(--red)">36.2%</div>${statusBadge('red')}</div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>BSC Radar — 4 Perspectives</h3><div class="chart-wrap"><canvas id="chRadar"></canvas></div></div>
+<div class="card"><h3>Customer Satisfaction by Category</h3><div class="chart-wrap"><canvas id="chCustPolar"></canvas></div></div>
+</div>
+<div class="grid g3">
+<div class="card"><h3>OPEX Utilities — Budget vs Usage</h3><div class="chart-wrap"><canvas id="chOvOpex"></canvas></div></div>
+<div class="card"><h3>Unit Readiness Trend</h3><div class="chart-wrap"><canvas id="chOvReady"></canvas></div></div>
+<div class="card"><h3>System Reliability</h3><div class="chart-wrap"><canvas id="chOvReli"></canvas></div></div>
+</div>
+`;
+}
+
+function initOverview(){
+// Radar
+const catScores={Financial:0,Customer:0,Internal:0,'L&G':0};
+const catW={Financial:0,Customer:0,Internal:0,'L&G':0};
+D.kpi.forEach(k=>{if(k.score>0){catScores[k.cat]+=k.score*k.weight;catW[k.cat]+=k.weight}});
+const radarData=Object.keys(catScores).map(l=>catW[l]?catScores[l]/catW[l]:0);
+makeChart('chRadar',{type:'radar',data:{labels:['Financial (35%)','Customer (20%)','Internal Process (20%)','Learning & Growth (25%)'],datasets:[{label:'Score',data:radarData,backgroundColor:'rgba(59,130,246,.2)',borderColor:'#3b82f6',pointBackgroundColor:'#3b82f6',pointRadius:4},{label:'Target',data:[100,100,100,100],backgroundColor:'rgba(16,185,129,.1)',borderColor:'#10b98140',borderDash:[5,5],pointRadius:0}]},options:{scales:{r:{min:0,max:110,ticks:{stepSize:20,color:'#8892a8'},grid:{color:'#25304940'},pointLabels:{color:'#e2e8f0',font:{size:11}}}},plugins:{legend:{display:true}}}});
+
+// Customer Polar
+makeChart('chCustPolar',{type:'polarArea',data:{labels:D.custCat,datasets:[{data:D.custPuas,backgroundColor:COLORS.slice(0,7).map(c=>c+'80')}]},options:{plugins:{legend:{position:'right'}},scales:{r:{min:60,max:100,ticks:{stepSize:10}}}}});
+
+// OPEX bar
+const mo=fMo();
+makeChart('chOvOpex',{type:'bar',data:{labels:mo,datasets:[{label:'Budget',data:fArr(D.elecBudget),backgroundColor:'#3b82f640',borderColor:'#3b82f6',borderWidth:1},{label:'Usage',data:fArr(D.elecUsage),backgroundColor:'#06b6d480',borderColor:'#06b6d4',borderWidth:1}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+
+// Readiness line
+makeChart('chOvReady',{type:'line',data:{labels:MONTHS,datasets:[{label:'Readiness %',data:D.readyRate,borderColor:'#10b981',backgroundColor:'#10b98120',fill:true,tension:.3},{label:'Target 95%',data:Array(12).fill(95),borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{min:80,max:105}}}});
+
+// Reliability horizontal bar
+makeChart('chOvReli',{type:'bar',data:{labels:D.reliSys,datasets:[{label:'Reliability %',data:D.reliVal,backgroundColor:D.reliVal.map(v=>v>=99?'#10b98180':'#f59e0b80'),borderColor:D.reliVal.map(v=>v>=99?'#10b981':'#f59e0b'),borderWidth:1}]},options:{indexAxis:'y',scales:{x:{min:98,max:100.5},y:{}}}});
+}
+
+// ─── OPEX TAB ───
+function renderOpex(){
+const mo=fMo();
+const elSave=fArr(D.elecUsage).map((v,i)=>{const b=fArr(D.elecBudget)[i];return b&&v?(1-v/b)*100:0});
+const wSave=fArr(D.waterUsage).map((v,i)=>{const b=fArr(D.waterBudget)[i];return b&&v?(1-v/b)*100:0});
+return `
+<div class="grid g4" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">Elec Budget (Period)</div><div class="value" style="font-size:20px;color:var(--accent)">${rp(sumF(D.elecBudget))}</div></div>
+<div class="card kpi-card"><div class="label">Elec Usage (Period)</div><div class="value" style="font-size:20px;color:var(--accent2)">${rp(sumF(D.elecUsage))}</div></div>
+<div class="card kpi-card"><div class="label">Water Budget</div><div class="value" style="font-size:20px;color:var(--accent)">${rp(sumF(D.waterBudget))}</div></div>
+<div class="card kpi-card"><div class="label">Water Usage</div><div class="value" style="font-size:20px;color:var(--accent2)">${rp(sumF(D.waterUsage))}</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Electricity — Budget vs Usage</h3><div class="chart-wrap"><canvas id="chElec"></canvas></div></div>
+<div class="card"><h3>Water — Budget vs Usage</h3><div class="chart-wrap"><canvas id="chWater"></canvas></div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Saving % (Electricity & Water)</h3><div class="chart-wrap"><canvas id="chSaving"></canvas></div></div>
+<div class="card"><h3>R&R Budget Allocation (Doughnut)</h3><div class="chart-wrap"><canvas id="chRRDonut"></canvas></div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Stacked — Planning vs Realisasi (Chiller + Others kWh/m²)</h3><div class="chart-wrap chart-tall"><canvas id="chStacked"></canvas></div></div>
+<div class="card"><h3>Efisiensi % — Chiller vs Others</h3><div class="chart-wrap chart-tall"><canvas id="chEfficiency"></canvas></div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Konsumsi Energi Plan vs Real (kWh)</h3><div class="chart-wrap"><canvas id="chKwhPlanReal"></canvas></div></div>
+<div class="card"><h3>Tren Kumulatif IKE (kWh/m²)</h3><div class="chart-wrap"><canvas id="chIKECum"></canvas></div></div>
+</div>
+<div class="card"><h3>CO₂ Emisi per Bulan (Ton) — Baseline ${D.baselineCO2.toFixed(0)} Ton/bln</h3><div class="chart-wrap chart-tall"><canvas id="chCO2"></canvas></div></div>
+`;
+}
+
+function initOpex(){
+const mo=fMo();
+makeChart('chElec',{type:'bar',data:{labels:mo,datasets:[{label:'Budget',data:fArr(D.elecBudget),backgroundColor:'#3b82f640'},{label:'Usage',data:fArr(D.elecUsage),backgroundColor:'#06b6d480'}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+makeChart('chWater',{type:'bar',data:{labels:mo,datasets:[{label:'Budget',data:fArr(D.waterBudget),backgroundColor:'#8b5cf640'},{label:'Usage',data:fArr(D.waterUsage),backgroundColor:'#ec489980'}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+
+const elSave=fArr(D.elecUsage).map((v,i)=>{const b=fArr(D.elecBudget)[i];return b&&v?(1-v/b)*100:0});
+const wSave=fArr(D.waterUsage).map((v,i)=>{const b=fArr(D.waterBudget)[i];return b&&v?(1-v/b)*100:0});
+makeChart('chSaving',{type:'line',data:{labels:mo,datasets:[{label:'Elec Saving %',data:elSave,borderColor:'#10b981',tension:.3},{label:'Water Saving %',data:wSave,borderColor:'#06b6d4',tension:.3},{label:'Target 3%',data:Array(mo.length).fill(3),borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{}}}});
+
+makeChart('chRRDonut',{type:'doughnut',data:{labels:D.rrCat,datasets:[{data:D.rrBudget,backgroundColor:COLORS}]},options:{plugins:{legend:{position:'right'}}}});
+
+// Stacked Chiller+Others Plan vs Real
+makeChart('chStacked',{type:'bar',data:{labels:mo,datasets:[
+{label:'Chiller Plan',data:fArr(D.chillerPlan),backgroundColor:'#3b82f640',stack:'plan'},
+{label:'Others Plan',data:fArr(D.othersPlan),backgroundColor:'#8b5cf640',stack:'plan'},
+{label:'Chiller Real',data:fArr(D.chillerReal),backgroundColor:'#06b6d480',stack:'real'},
+{label:'Others Real',data:fArr(D.othersReal),backgroundColor:'#ec489960',stack:'real'}
+]},options:{scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'kWh/m²',color:'#8892a8'}}}}});
+
+// Efficiency
+const chEff=fArr(D.chillerReal).map((v,i)=>{const p=fArr(D.chillerPlan)[i];return p&&v?(1-v/p)*100:0});
+const otEff=fArr(D.othersReal).map((v,i)=>{const p=fArr(D.othersPlan)[i];return p&&v?(1-v/p)*100:0});
+makeChart('chEfficiency',{type:'bar',data:{labels:mo,datasets:[{label:'Chiller Eff %',data:chEff,backgroundColor:'#06b6d480'},{label:'Others Eff %',data:otEff,backgroundColor:'#ec489960'}]},options:{scales:{x:{},y:{title:{display:true,text:'Efisiensi %',color:'#8892a8'}}}}});
+
+// kWh Plan vs Real
+const planKwh=fArr(D.chillerPlan).map((v,i)=>(v+fArr(D.othersPlan)[i]));
+const realKwh=fArr(D.chillerReal).map((v,i)=>(v+fArr(D.othersReal)[i]));
+makeChart('chKwhPlanReal',{type:'bar',data:{labels:mo,datasets:[{label:'Plan IKE',data:planKwh,backgroundColor:'#3b82f640'},{label:'Real IKE',data:realKwh,backgroundColor:'#10b98180'}]},options:{scales:{x:{},y:{title:{display:true,text:'kWh/m²'}}}}});
+
+// Cumulative IKE
+let cumIKE=[];let run=0;
+fArr(D.ike).forEach(v=>{run+=v;cumIKE.push(run)});
+makeChart('chIKECum',{type:'line',data:{labels:mo,datasets:[{label:'Kumulatif IKE',data:cumIKE,borderColor:'#f59e0b',backgroundColor:'#f59e0b20',fill:true,tension:.3}]},options:{scales:{x:{},y:{}}}});
+
+// CO2
+makeChart('chCO2',{type:'bar',data:{labels:mo,datasets:[{label:'CO₂ Emisi (Ton)',data:fArr(D.co2),backgroundColor:'#ef444480',borderColor:'#ef4444',borderWidth:1,order:1},{label:'Baseline',data:Array(mo.length).fill(D.baselineCO2),type:'line',borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0,order:0}]},options:{scales:{x:{},y:{title:{display:true,text:'Ton CO₂'}}}}});
+}
+
+// ─── R&R TAB ───
+function renderRR(){
+return `
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>R&R — Budget vs Paid</h3><div class="chart-wrap chart-tall"><canvas id="chRRBar"></canvas></div></div>
+<div class="card"><h3>R&R — Utilization %</h3><div class="chart-wrap chart-tall"><canvas id="chRRUtil"></canvas></div></div>
+</div>
+<div class="card"><h3>R&R Detail Table</h3><div class="scroll-table">
+<table><thead><tr><th>Kategori</th><th>Budget</th><th>Paid</th><th>Utilization %</th><th>Status</th></tr></thead><tbody>
+${D.rrCat.map((c,i)=>{const u=D.rrBudget[i]?(D.rrPaid[i]/D.rrBudget[i]*100):0;return `<tr><td>${c}</td><td>${rpFull(D.rrBudget[i])}</td><td>${rpFull(D.rrPaid[i])}</td><td>${u.toFixed(1)}%</td><td>${statusBadge(u<=100?'green':'red')}</td></tr>`}).join('')}
+<tr style="font-weight:700"><td>TOTAL</td><td>${rpFull(D.rrBudget.reduce((a,b)=>a+b,0))}</td><td>${rpFull(D.rrPaid.reduce((a,b)=>a+b,0))}</td><td>${(D.rrPaid.reduce((a,b)=>a+b,0)/D.rrBudget.reduce((a,b)=>a+b,0)*100).toFixed(1)}%</td><td></td></tr>
+</tbody></table></div></div>`;
+}
+function initRR(){
+makeChart('chRRBar',{type:'bar',data:{labels:D.rrCat,datasets:[{label:'Budget',data:D.rrBudget,backgroundColor:'#3b82f640'},{label:'Paid',data:D.rrPaid,backgroundColor:'#10b98180'}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+const util=D.rrCat.map((_,i)=>D.rrBudget[i]?(D.rrPaid[i]/D.rrBudget[i]*100):0);
+makeChart('chRRUtil',{type:'bar',data:{labels:D.rrCat,datasets:[{label:'Utilization %',data:util,backgroundColor:util.map(v=>v<=100?'#10b98180':'#ef444480')}]},options:{scales:{x:{},y:{max:150}}}});
+}
+
+// ─── PM TAB ───
+function renderPM(){
+return `
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>PM — Budget vs Paid</h3><div class="chart-wrap chart-tall"><canvas id="chPMBar"></canvas></div></div>
+<div class="card"><h3>PM — Utilization %</h3><div class="chart-wrap chart-tall"><canvas id="chPMUtil"></canvas></div></div>
+</div>
+<div class="card"><h3>PM Detail Table</h3><div class="scroll-table">
+<table><thead><tr><th>Kategori</th><th>Budget</th><th>Paid</th><th>Utilization %</th><th>Status</th></tr></thead><tbody>
+${D.pmCat.map((c,i)=>{const u=D.pmBudget[i]?(D.pmPaid[i]/D.pmBudget[i]*100):0;return `<tr><td>${c}</td><td>${rpFull(D.pmBudget[i])}</td><td>${rpFull(D.pmPaid[i])}</td><td>${u.toFixed(1)}%</td><td>${statusBadge(u<=100?'green':'red')}</td></tr>`}).join('')}
+<tr style="font-weight:700"><td>TOTAL</td><td>${rpFull(D.pmBudget.reduce((a,b)=>a+b,0))}</td><td>${rpFull(D.pmPaid.reduce((a,b)=>a+b,0))}</td><td>${(D.pmPaid.reduce((a,b)=>a+b,0)/D.pmBudget.reduce((a,b)=>a+b,0)*100).toFixed(1)}%</td><td></td></tr>
+</tbody></table></div></div>`;
+}
+function initPM(){
+makeChart('chPMBar',{type:'bar',data:{labels:D.pmCat,datasets:[{label:'Budget',data:D.pmBudget,backgroundColor:'#3b82f640'},{label:'Paid',data:D.pmPaid,backgroundColor:'#06b6d480'}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+const util=D.pmCat.map((_,i)=>D.pmBudget[i]?(D.pmPaid[i]/D.pmBudget[i]*100):0);
+makeChart('chPMUtil',{type:'bar',data:{labels:D.pmCat,datasets:[{label:'Utilization %',data:util,backgroundColor:util.map(v=>v<=100?'#10b98180':'#ef444480')}]},options:{scales:{x:{},y:{}}}});
+}
+
+// ─── CAPEX TAB ───
+function renderCapex(){
+const totB=D.capexBudget.reduce((a,b)=>a+b,0);
+const totPO=D.capexPO.reduce((a,b)=>a+b,0);
+const totPd=D.capexPaid.reduce((a,b)=>a+b,0);
+return `
+<div class="grid g3" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">Total Budget</div><div class="value" style="font-size:20px;color:var(--accent)">${rp(totB)}</div></div>
+<div class="card kpi-card"><div class="label">Total PO</div><div class="value" style="font-size:20px;color:var(--accent2)">${rp(totPO)}</div></div>
+<div class="card kpi-card"><div class="label">Total Paid</div><div class="value" style="font-size:20px;color:var(--green)">${rp(totPd)}</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>CAPEX — Budget vs PO vs Paid</h3><div class="chart-wrap chart-tall"><canvas id="chCapex"></canvas></div></div>
+<div class="card"><h3>CAPEX — Accuracy %</h3><div class="chart-wrap chart-tall"><canvas id="chCapUtil"></canvas></div></div>
+</div>
+<div class="card"><h3>CAPEX Detail Table</h3><div class="scroll-table">
+<table><thead><tr><th>Kategori</th><th>Budget</th><th>PO</th><th>Paid</th><th>Accuracy %</th></tr></thead><tbody>
+${D.capexCat.map((c,i)=>{const a=D.capexBudget[i]?(D.capexPO[i]/D.capexBudget[i]*100):0;return `<tr><td>${c}</td><td>${rpFull(D.capexBudget[i])}</td><td>${rpFull(D.capexPO[i])}</td><td>${rpFull(D.capexPaid[i])}</td><td>${a.toFixed(1)}%</td></tr>`}).join('')}
+<tr style="font-weight:700"><td>TOTAL</td><td>${rpFull(totB)}</td><td>${rpFull(totPO)}</td><td>${rpFull(totPd)}</td><td>${totB?(totPO/totB*100).toFixed(1):'0'}%</td></tr>
+</tbody></table></div></div>`;
+}
+function initCapex(){
+makeChart('chCapex',{type:'bar',data:{labels:D.capexCat,datasets:[{label:'Budget',data:D.capexBudget,backgroundColor:'#3b82f640'},{label:'PO',data:D.capexPO,backgroundColor:'#f59e0b80'},{label:'Paid',data:D.capexPaid,backgroundColor:'#10b98180'}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+rpFull(c.raw)}}}}});
+const acc=D.capexCat.map((_,i)=>D.capexBudget[i]?(D.capexPO[i]/D.capexBudget[i]*100):0);
+makeChart('chCapUtil',{type:'bar',data:{labels:D.capexCat,datasets:[{label:'PO/Budget %',data:acc,backgroundColor:'#8b5cf680'}]},options:{scales:{x:{},y:{}}}});
+}
+
+// ─── CAPEX FULFILLMENT TAB ───
+function renderCapexF(){
+return `
+<div class="card" style="margin-bottom:16px"><h3>CAPEX Fulfillment — per Kategori</h3><div class="chart-wrap chart-tall"><canvas id="chCapF"></canvas></div></div>
+<div class="card"><h3>CAPEX Fulfillment Detail</h3><div class="scroll-table">
+<table><thead><tr><th>Kategori</th><th>Budget Proposed</th><th>Fulfillment %</th><th>Status</th></tr></thead><tbody>
+${D.capexCat.map((c,i)=>`<tr><td>${c}</td><td>${rpFull(D.capexBudget[i])}</td><td>${D.capexFulfill[i].toFixed(1)}%</td><td>${statusBadge(D.capexFulfill[i]>=95?'green':D.capexFulfill[i]>=80?'amber':'red')}</td></tr>`).join('')}
+</tbody></table></div></div>`;
+}
+function initCapexF(){
+makeChart('chCapF',{type:'bar',data:{labels:D.capexCat,datasets:[{label:'Fulfillment %',data:D.capexFulfill,backgroundColor:D.capexFulfill.map(v=>v>=95?'#10b98180':v>=80?'#f59e0b80':'#ef444480')},{label:'Target 95%',data:Array(7).fill(95),type:'line',borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{max:110}}}});
+}
+
+// ─── CUSTOMER TAB ───
+function renderCustomer(){
+const avg=D.custPuas.reduce((a,b)=>a+b,0)/D.custCat.length;
+return `
+<div class="grid g3" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">Overall Satisfaction</div><div class="value" style="color:${avg>=92?'var(--green)':'var(--amber)'}">${avg.toFixed(1)}%</div>${statusBadge(avg>=92?'green':'amber')}</div>
+<div class="card kpi-card"><div class="label">Total Responden</div><div class="value" style="color:var(--accent)">114</div></div>
+<div class="card kpi-card"><div class="label">Below 80%</div><div class="value" style="color:var(--red)">${D.custPuas.filter(v=>v<80).length} cat</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Puas vs Tidak Puas</h3><div class="chart-wrap chart-tall"><canvas id="chCustBar"></canvas></div></div>
+<div class="card"><h3>Overall Satisfaction (Doughnut)</h3><div class="chart-wrap chart-tall"><canvas id="chCustDonut"></canvas></div></div>
+</div>
+<div class="card"><h3>Kategori < 80% — Need Attention</h3><div class="chart-wrap"><canvas id="chCustBelow"></canvas></div></div>`;
+}
+function initCustomer(){
+makeChart('chCustBar',{type:'bar',data:{labels:D.custCat,datasets:[{label:'Puas %',data:D.custPuas,backgroundColor:'#10b98180'},{label:'Tidak Puas %',data:D.custTidak,backgroundColor:'#ef444480'}]},options:{scales:{x:{},y:{max:100}}}});
+const avg=D.custPuas.reduce((a,b)=>a+b,0)/D.custCat.length;
+makeChart('chCustDonut',{type:'doughnut',data:{labels:['Puas','Tidak Puas','Netral'],datasets:[{data:[avg,(100-avg)*0.2,(100-avg)*0.8],backgroundColor:['#10b98180','#ef444480','#8892a840']}]},options:{plugins:{legend:{position:'right'}}}});
+const below=D.custCat.map((c,i)=>({c,v:D.custPuas[i]})).filter(x=>x.v<80);
+makeChart('chCustBelow',{type:'bar',data:{labels:below.map(x=>x.c),datasets:[{label:'Satisfaction %',data:below.map(x=>x.v),backgroundColor:'#ef444480'},{label:'Target 80%',data:below.map(()=>80),type:'line',borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{min:60,max:100}}}});
+}
+
+// ─── OPERATIONS TAB ───
+function renderOps(){
+return `
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Unit Readiness — Stacked</h3><div class="chart-wrap chart-tall"><canvas id="chOpsReady"></canvas></div></div>
+<div class="card"><h3>System Reliability — Horizontal</h3><div class="chart-wrap chart-tall"><canvas id="chOpsReli"></canvas></div></div>
+</div>
+<div class="card"><h3>Downtime Hours per System</h3><div class="chart-wrap"><canvas id="chOpsDown"></canvas></div></div>`;
+}
+function initOps(){
+makeChart('chOpsReady',{type:'bar',data:{labels:MONTHS,datasets:[{label:'Ready',data:D.readyOK,backgroundColor:'#10b98180',stack:'s'},{label:'Not Ready',data:D.readyNotOK,backgroundColor:'#ef444480',stack:'s'}]},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
+makeChart('chOpsReli',{type:'bar',data:{labels:D.reliSys,datasets:[{label:'Reliability %',data:D.reliVal,backgroundColor:COLORS.slice(0,7).map(c=>c+'80')}]},options:{indexAxis:'y',scales:{x:{min:99,max:100.1},y:{}}}});
+makeChart('chOpsDown',{type:'bar',data:{labels:D.reliSys,datasets:[{label:'Downtime (jam)',data:D.reliDown,backgroundColor:'#ef444480'}]},options:{scales:{x:{},y:{}}}});
+}
+
+// ─── DEVELOPMENT TAB ───
+function renderDev(){
+const s=D.sopProgress;
+const sopPct=((s.identify+s.drafted)/(s.identify+s.totalDraft+s.totalReview+s.totalReg)*100);
+return `
+<div class="grid g4" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">SOP Progress</div><div class="value" style="color:var(--red)">${sopPct.toFixed(1)}%</div></div>
+<div class="card kpi-card"><div class="label">Green Building</div><div class="value" style="color:var(--amber)">80%</div></div>
+<div class="card kpi-card"><div class="label">Training</div><div class="value" style="color:var(--amber)">${(D.trainingDone/D.trainingTotal*100).toFixed(0)}%</div></div>
+<div class="card kpi-card"><div class="label">Evolve & Adapt</div><div class="value" style="color:var(--green)">${(D.evolveDone/D.evolveTotal*100).toFixed(1)}%</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>SOP Development Stages</h3><div class="chart-wrap"><canvas id="chDevSOP"></canvas></div></div>
+<div class="card"><h3>Green Building Phases</h3><div class="chart-wrap"><canvas id="chDevGreen"></canvas></div></div>
+</div>
+<div class="grid g2">
+<div class="card"><h3>Training Completion</h3><div class="chart-wrap"><canvas id="chDevTrain"></canvas></div></div>
+<div class="card"><h3>Evolve & Adapt Progress</h3><div class="chart-wrap"><canvas id="chDevEvolve"></canvas></div></div>
+</div>`;
+}
+function initDev(){
+const s=D.sopProgress;
+makeChart('chDevSOP',{type:'bar',data:{labels:['Identifikasi','Drafting','Review','Registered'],datasets:[{label:'Done',data:[s.identify,s.drafted,s.review,s.registered],backgroundColor:'#10b98180'},{label:'Target',data:[6,s.totalDraft,s.totalReview,s.totalReg],backgroundColor:'#3b82f630'}]},options:{scales:{x:{},y:{}}}});
+makeChart('chDevGreen',{type:'bar',data:{labels:D.greenPhases,datasets:[{label:'Done',data:D.greenDone,backgroundColor:'#10b98180'},{label:'Total',data:D.greenTotal,backgroundColor:'#3b82f630'}]},options:{scales:{x:{},y:{max:2}}}});
+makeChart('chDevTrain',{type:'doughnut',data:{labels:['Done','Remaining'],datasets:[{data:[D.trainingDone,D.trainingTotal-D.trainingDone],backgroundColor:['#10b98180','#25304980']}]},options:{plugins:{legend:{position:'right'}}}});
+makeChart('chDevEvolve',{type:'doughnut',data:{labels:['Done','Remaining'],datasets:[{data:[D.evolveDone,D.evolveTotal-D.evolveDone],backgroundColor:['#06b6d480','#25304980']}]},options:{plugins:{legend:{position:'right'}}}});
+}
+
+// ─── TRENDS TAB ───
+function renderTrends(){
+return `
+<div class="grid g5" style="margin-bottom:16px">
+<div class="card kpi-card"><div class="label">Readiness MA(3)</div><div class="value" style="font-size:20px;color:var(--green)">${((D.readyRate[0]+D.readyRate[1]+D.readyRate[2])/3).toFixed(1)}%</div></div>
+<div class="card kpi-card"><div class="label">OPEX Cum (Q1)</div><div class="value" style="font-size:16px;color:var(--accent)">${rp(D.elecUsage[0]+D.elecUsage[1]+D.elecUsage[2])}</div></div>
+<div class="card kpi-card"><div class="label">Elec Saving Trend</div><div class="value" style="font-size:20px;color:var(--green)">↑ 14.8%</div></div>
+<div class="card kpi-card"><div class="label">IKE Avg (Q1)</div><div class="value" style="font-size:20px;color:var(--amber)">${((D.ike[0]+D.ike[1]+D.ike[2])/3).toFixed(2)}</div></div>
+<div class="card kpi-card"><div class="label">CO₂ Avg (Q1)</div><div class="value" style="font-size:20px;color:var(--accent2)">${((D.co2[0]+D.co2[1]+D.co2[2])/3).toFixed(0)} T</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+<div class="card"><h3>Readiness + Moving Average (3 bln)</h3><div class="chart-wrap chart-tall"><canvas id="chTrReady"></canvas></div></div>
+<div class="card"><h3>Cumulative OPEX Electricity</h3><div class="chart-wrap chart-tall"><canvas id="chTrCum"></canvas></div></div>
+</div>
+<div class="grid g2">
+<div class="card"><h3>Quarter Comparison — Elec Saving %</h3><div class="chart-wrap"><canvas id="chTrQ1"></canvas></div></div>
+<div class="card"><h3>Quarter Comparison — Readiness %</h3><div class="chart-wrap"><canvas id="chTrQ2"></canvas></div></div>
+</div>`;
+}
+function initTrends(){
+const ma=D.readyRate.map((v,i)=>{if(i<2)return null;return(D.readyRate[i]+D.readyRate[i-1]+D.readyRate[i-2])/3});
+makeChart('chTrReady',{type:'line',data:{labels:MONTHS,datasets:[{label:'Readiness %',data:D.readyRate,borderColor:'#10b981',tension:.3},{label:'MA(3)',data:ma,borderColor:'#f59e0b',tension:.3,borderDash:[4,4]},{label:'Target 95%',data:Array(12).fill(95),borderColor:'#ef4444',borderDash:[2,4],pointRadius:0}]},options:{scales:{x:{},y:{min:85,max:105}}}});
+
+let cum=[];let r=0;D.elecUsage.forEach(v=>{r+=v;cum.push(r)});
+let cumB=[];let rb=0;D.elecBudget.forEach(v=>{rb+=v;cumB.push(rb)});
+makeChart('chTrCum',{type:'line',data:{labels:MONTHS,datasets:[{label:'Cum Usage',data:cum,borderColor:'#06b6d4',fill:true,backgroundColor:'#06b6d420',tension:.3},{label:'Cum Budget',data:cumB,borderColor:'#3b82f6',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{ticks:{callback:v=>rp(v)}}}}});
+
+const qSave=[
+D.elecUsage.slice(0,3).map((v,i)=>D.elecBudget[i]&&v?(1-v/D.elecBudget[i])*100:0),
+D.elecUsage.slice(3,6).map((v,i)=>D.elecBudget[i+3]&&v?(1-v/D.elecBudget[i+3])*100:0),
+D.elecUsage.slice(6,9).map((v,i)=>D.elecBudget[i+6]&&v?(1-v/D.elecBudget[i+6])*100:0),
+D.elecUsage.slice(9,12).map((v,i)=>D.elecBudget[i+9]&&v?(1-v/D.elecBudget[i+9])*100:0)
+].map(q=>q.filter(v=>v>0).length?q.filter(v=>v>0).reduce((a,b)=>a+b,0)/q.filter(v=>v>0).length:0);
+makeChart('chTrQ1',{type:'bar',data:{labels:['Q1','Q2','Q3','Q4'],datasets:[{label:'Avg Saving %',data:qSave,backgroundColor:['#3b82f680','#06b6d480','#10b98180','#f59e0b80']},{label:'Target 3%',data:[3,3,3,3],type:'line',borderColor:'#ef4444',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{}}}});
+
+const qReady=[
+D.readyRate.slice(0,3).reduce((a,b)=>a+b,0)/3,
+D.readyRate.slice(3,6).reduce((a,b)=>a+b,0)/3,
+D.readyRate.slice(6,9).reduce((a,b)=>a+b,0)/3,
+D.readyRate.slice(9,12).reduce((a,b)=>a+b,0)/3
+];
+makeChart('chTrQ2',{type:'bar',data:{labels:['Q1','Q2','Q3','Q4'],datasets:[{label:'Avg Readiness %',data:qReady,backgroundColor:['#3b82f680','#06b6d480','#10b98180','#f59e0b80']},{label:'Target 95%',data:[95,95,95,95],type:'line',borderColor:'#ef4444',borderDash:[5,5],pointRadius:0}]},options:{scales:{x:{},y:{min:85,max:105}}}});
+}
+
+// ─── DATA TABLE TAB ───
+function renderData(){
+return `
+<div class="card" style="margin-bottom:16px"><h3>14 KPI Balanced Scorecard</h3>
+<div class="scroll-table"><table><thead><tr><th>No</th><th>Perspektif</th><th>KPI</th><th>Bobot</th><th>Target</th><th>Pencapaian</th><th>Score</th><th>Status</th></tr></thead><tbody>
+${D.kpi.map(k=>`<tr><td>${k.no}</td><td>${k.cat}</td><td>${k.name}</td><td>${k.weight}%</td><td>${k.target}</td><td>${k.achievement}</td><td>${k.score}</td><td>${statusBadge(k.status)}</td></tr>`).join('')}
+</tbody></table></div></div>
+<div class="card" style="margin-bottom:16px"><h3>OPEX Electricity — Editable Usage</h3>
+<div class="scroll-table"><table><thead><tr><th>Month</th><th>Budget</th><th>Usage (click to edit)</th><th>Usage %</th><th>Saving %</th></tr></thead><tbody>
+${MONTHS.map((m,i)=>{const u=D.elecUsage[i];const b=D.elecBudget[i];const up=b&&u?(u/b*100):0;const sp=b&&u?((1-u/b)*100):0;
+return `<tr><td>${m}</td><td>${rpFull(b)}</td><td class="editable" onclick="editCell(this,${i},'elecUsage')">${rpFull(u)}</td><td>${up.toFixed(1)}%</td><td>${sp.toFixed(1)}%</td></tr>`}).join('')}
+</tbody></table></div></div>
+<div class="card"><h3>OPEX Water — Editable Usage</h3>
+<div class="scroll-table"><table><thead><tr><th>Month</th><th>Budget</th><th>Usage (click to edit)</th><th>Usage %</th><th>Saving %</th></tr></thead><tbody>
+${MONTHS.map((m,i)=>{const u=D.waterUsage[i];const b=D.waterBudget[i];const up=b&&u?(u/b*100):0;const sp=b&&u?((1-u/b)*100):0;
+return `<tr><td>${m}</td><td>${rpFull(b)}</td><td class="editable" onclick="editCell(this,${i},'waterUsage')">${rpFull(u)}</td><td>${up.toFixed(1)}%</td><td>${sp.toFixed(1)}%</td></tr>`}).join('')}
+</tbody></table></div></div>`;
+}
+
+function editCell(el,idx,field){
+const cur=D[field][idx];
+const inp=document.createElement('input');
+inp.type='number';inp.value=cur;inp.style.cssText='width:100%;background:var(--surface);color:var(--text);border:1px solid var(--accent);padding:4px;border-radius:4px;font-family:JetBrains Mono';
+el.innerHTML='';el.appendChild(inp);inp.focus();
+inp.onblur=inp.onkeydown=function(e){
+if(e&&e.type==='keydown'&&e.key!=='Enter')return;
+D[field][idx]=parseFloat(inp.value)||0;
+switchTab(document.querySelector('.tab.active').dataset.tab);
+};
+}
+
+// ═══════════════════════════════════════════
+// TAB CONTROLLER
+// ═══════════════════════════════════════════
+const tabMap={
+overview:{render:renderOverview,init:initOverview},
+opex:{render:renderOpex,init:initOpex},
+rr:{render:renderRR,init:initRR},
+pm:{render:renderPM,init:initPM},
+capex:{render:renderCapex,init:initCapex},
+capexf:{render:renderCapexF,init:initCapexF},
+customer:{render:renderCustomer,init:initCustomer},
+ops:{render:renderOps,init:initOps},
+dev:{render:renderDev,init:initDev},
+trends:{render:renderTrends,init:initTrends},
+data:{render:renderData,init:()=>{}}
+};
+
+function switchTab(id){
+destroyCharts();
+document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===id));
+const mc=document.getElementById('mainContent');
+mc.innerHTML=`<div class="fade-in">${tabMap[id].render()}</div>`;
+setTimeout(()=>tabMap[id].init(),50);
+}
+
+document.getElementById('tabBar').addEventListener('click',e=>{
+if(e.target.classList.contains('tab'))switchTab(e.target.dataset.tab);
+});
+
+function applyFilter(){currentQ=document.getElementById('filterQ').value;switchTab(document.querySelector('.tab.active').dataset.tab)}
+
+// ═══════════════════════════════════════════
+// IMPORT / EXPORT / SAVE / LOAD / PRINT
+// ═══════════════════════════════════════════
+function importExcel(e){
+const f=e.target.files[0];if(!f)return;
+const r=new FileReader();
+r.onload=function(ev){
+try{
+const wb=XLSX.read(ev.target.result,{type:'array'});
+// Parse A-1.1
+if(wb.SheetNames.includes('A-1.1')){
+const ws=wb.Sheets['A-1.1'];
+for(let i=0;i<12;i++){
+const col=String.fromCharCode(69+i);// E=Jan...
+const bv=ws[col+'7'];if(bv)D.elecBudget[i]=bv.v||0;
+const uv=ws[col+'8'];if(uv)D.elecUsage[i]=uv.v||0;
+const wbv=ws[col+'18'];if(wbv)D.waterBudget[i]=wbv.v||0;
+const wuv=ws[col+'19'];if(wuv)D.waterUsage[i]=wuv.v||0;
+}
+}
+// Parse B-6.6
+if(wb.SheetNames.includes('B-6.6')){
+const ws=wb.Sheets['B-6.6'];
+for(let i=0;i<12;i++){
+const row=4+i;
+const eCol=String.fromCharCode(69);// E
+const gCol=String.fromCharCode(71);// G
+const hCol=String.fromCharCode(72);// H
+const ev=ws['E'+row];if(ev)D.readySched[i]=ev.v||0;
+const gv=ws['G'+row];if(gv)D.readyOK[i]=gv.v||0;
+const fv=ws['F'+row];if(fv)D.readyNotOK[i]=fv.v||0;
+const hv=ws['H'+row];if(hv)D.readyRate[i]=(hv.v||0)*100;
+}
+}
+// Parse C-8.8
+if(wb.SheetNames.includes('C-8.8')){
+const ws=wb.Sheets['C-8.8'];
+for(let i=0;i<7;i++){
+const row=4+i;
+const fv=ws['F'+row];if(fv)D.reliVal[i]=(fv.v||0)*100;
+const dv=ws['D'+row];if(dv)D.reliDown[i]=dv.v||0;
+}
+}
+// Parse B-5.5 (Customer)
+if(wb.SheetNames.includes('B-5.5')){
+const ws=wb.Sheets['B-5.5'];
+const rows=[11,12,13,14,15,16,17];
+rows.forEach((row,i)=>{
+const cv=ws['C'+row];if(cv)D.custPuas[i]=(cv.v||0)*100;
+const dv=ws['D'+row];if(dv)D.custTidak[i]=(dv.v||0)*100;
+});
+}
+alert('Import berhasil! Data di-refresh.');
+switchTab(document.querySelector('.tab.active').dataset.tab);
+}catch(err){alert('Error parsing: '+err.message)}
+};
+r.readAsArrayBuffer(f);
+}
+
+function exportExcel(){
+const wb=XLSX.utils.book_new();
+// Sheet 1: KPI Summary
+const kpiData=[['No','Kategori','KPI','Bobot (%)','Target','Pencapaian','Score','Status']];
+D.kpi.forEach(k=>kpiData.push([k.no,k.cat,k.name,k.weight,k.target,k.achievement,k.score,k.status]));
+kpiData.push([]);kpiData.push(['','','','SUM Bobot:',D.kpi.reduce((a,k)=>a+k.weight,0)+'%']);
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(kpiData),'Dashboard Summary');
+
+// Sheet 2: OPEX
+const opexData=[['Month','Elec Budget','Elec Usage','Elec Saving %','Water Budget','Water Usage','Water Saving %']];
+MONTHS.forEach((m,i)=>{const es=D.elecBudget[i]&&D.elecUsage[i]?((1-D.elecUsage[i]/D.elecBudget[i])*100):0;const ws=D.waterBudget[i]&&D.waterUsage[i]?((1-D.waterUsage[i]/D.waterBudget[i])*100):0;opexData.push([m,D.elecBudget[i],D.elecUsage[i],es,D.waterBudget[i],D.waterUsage[i],ws])});
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(opexData),'OPEX Utilities');
+
+// Sheet 3: Unit Readiness
+const readyData=[['Month','Scheduled','Not Ready','Ready','Rate %','KPI Score']];
+MONTHS.forEach((m,i)=>readyData.push([m,D.readySched[i],D.readyNotOK[i],D.readyOK[i],D.readyRate[i],D.readyRate[i]/95]));
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(readyData),'Unit Readiness');
+
+// Sheet 4: Reliability
+const reliData=[['System','Reliability %','Downtime (hrs)']];
+D.reliSys.forEach((s,i)=>reliData.push([s,D.reliVal[i],D.reliDown[i]]));
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(reliData),'Reliability');
+
+// Sheet 5: CAPEX
+const capData=[['Category','Budget','PO','Paid','Accuracy %','Fulfillment %']];
+D.capexCat.forEach((c,i)=>capData.push([c,D.capexBudget[i],D.capexPO[i],D.capexPaid[i],D.capexBudget[i]?(D.capexPO[i]/D.capexBudget[i]*100):0,D.capexFulfill[i]]));
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(capData),'CAPEX Detail');
+
+// Sheet 6: Customer
+const custData=[['Category','Puas %','Tidak Puas %','Netral %']];
+D.custCat.forEach((c,i)=>custData.push([c,D.custPuas[i],D.custTidak[i],100-D.custPuas[i]-D.custTidak[i]]));
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(custData),'Customer Satisfaction');
+
+XLSX.writeFile(wb,'KPI_Dashboard_Export_2026.xlsx');
+}
+
+function saveState(){
+try{localStorage.setItem('kpi_dashboard_2026',JSON.stringify(D));alert('Data tersimpan!')}
+catch(e){alert('Error: '+e.message)}
+}
+function loadState(){
+try{
+const s=localStorage.getItem('kpi_dashboard_2026');
+if(s){Object.assign(D,JSON.parse(s));switchTab(document.querySelector('.tab.active').dataset.tab);alert('Data di-restore!')}
+else alert('Tidak ada data tersimpan.')
+}catch(e){alert('Error: '+e.message)}
+}
+
+function printReport(){
+const w=window.open('','_blank');
+w.document.write(`<html><head><title>KPI Report 2026</title><style>body{font-family:Arial;padding:20px}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:12px}th{background:#f0f4ff}.green{color:green}.amber{color:orange}.red{color:red}h1{font-size:18px}h2{font-size:14px;margin-top:20px}</style></head><body>`);
+w.document.write('<h1>KPI Report — Chief Engineering 2026</h1>');
+w.document.write('<p>PT Swadharma Primautama — Wisma 46 | Adi Saputra</p>');
+w.document.write('<h2>14 KPI Balanced Scorecard</h2><table><tr><th>No</th><th>Perspektif</th><th>KPI</th><th>Bobot</th><th>Target</th><th>Pencapaian</th><th>Score</th><th>Status</th></tr>');
+D.kpi.forEach(k=>{const sc=k.status==='green'?'green':k.status==='amber'?'amber':'red';w.document.write(`<tr><td>${k.no}</td><td>${k.cat}</td><td>${k.name}</td><td>${k.weight}%</td><td>${k.target}</td><td>${k.achievement}</td><td>${k.score}</td><td class="${sc}">${k.status.toUpperCase()}</td></tr>`)});
+w.document.write('</table>');
+w.document.write('</body></html>');
+w.document.close();w.print();
+}
+
+// Auto-restore
+try{const s=localStorage.getItem('kpi_dashboard_2026');if(s)Object.assign(D,JSON.parse(s))}catch(e){}
+
+// Initial render
+switchTab('overview');
+</script>
+</body>
+</html>
